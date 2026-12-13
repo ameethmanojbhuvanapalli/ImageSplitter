@@ -12,9 +12,7 @@ func TestValidateConfig(t *testing.T) {
 		cfg := &config.Config{
 			RootFolder: t.TempDir(),
 			Splitting: config.SplittingConfig{
-				TargetBaseNames: []string{"front"},
-				LeftSuffix:      "_left",
-				RightSuffix:     "_right",
+				SourceName: "front",
 			},
 		}
 		if err := ValidateConfig(cfg); err != nil {
@@ -26,9 +24,7 @@ func TestValidateConfig(t *testing.T) {
 		cfg := &config.Config{
 			RootFolder: "",
 			Splitting: config.SplittingConfig{
-				TargetBaseNames: []string{"front"},
-				LeftSuffix:      "_left",
-				RightSuffix:     "_right",
+				SourceName: "front",
 			},
 		}
 		if err := ValidateConfig(cfg); err == nil {
@@ -36,13 +32,11 @@ func TestValidateConfig(t *testing.T) {
 		}
 	})
 
-	t.Run("empty target names", func(t *testing.T) {
+	t.Run("empty source name", func(t *testing.T) {
 		cfg := &config.Config{
 			RootFolder: t.TempDir(),
 			Splitting: config.SplittingConfig{
-				TargetBaseNames: []string{"   "},
-				LeftSuffix:      "_left",
-				RightSuffix:     "_right",
+				SourceName: "   ",
 			},
 		}
 		if err := ValidateConfig(cfg); err == nil {

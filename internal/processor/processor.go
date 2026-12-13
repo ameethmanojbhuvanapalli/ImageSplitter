@@ -39,11 +39,9 @@ func ProcessFolder(dir string, cfg *config.Config, logger *logging.Logger) *mode
 		}
 	}()
 
-	for _, baseName := range cfg.Splitting.TargetBaseNames {
-		logger.Debug(fmt.Sprintf("[Split] Folder=%q looking for %q", dir, baseName))
-		results := processBaseName(dir, baseName, cfg, logger)
-		result.ImageResults = append(result.ImageResults, results...)
-	}
+	logger.Debug(fmt.Sprintf("[Split] Folder=%q looking for %q → %q / %q", dir, cfg.Splitting.SourceName, cfg.Splitting.LeftName, cfg.Splitting.RightName))
+	results := processBaseName(dir, cfg.Splitting.SourceName, cfg, logger)
+	result.ImageResults = append(result.ImageResults, results...)
 
 	return result
 }
@@ -82,8 +80,7 @@ func processSingleImage(sourcePath, ext string, cfg *config.Config, logger *logg
 		Operation: models.OperationSplitting,
 	}
 
-	leftPath, rightPath := filesystem.OutputPaths(sourcePath, cfg.Splitting.LeftSuffix, cfg.Splitting.RightSuffix)
-
+	leftPath, rightPath := filesystem.OutputPaths(sourcePath, cfg.Splitting.LeftName, cfg.Splitting.RightName)
 	if !cfg.Splitting.OverwriteExisting && filesystem.ExistsAny(leftPath, rightPath) {
 		ir.Status = models.StatusAlreadyProcessed
 		ir.Message = "Output files already exist"
@@ -124,7 +121,7 @@ func processSingleImage(sourcePath, ext string, cfg *config.Config, logger *logg
 	}
 
 	ir.Status = models.StatusProcessed
-	ir.Message = fmt.Sprintf("Split into 2 files (%dx%d → %dx%d + %dx%d)", w, h, w/2, h, w-w/2, h)
+	ir.Message = fmt.Sprintf("Split into %s + %s (%dx%d → %dx%d + %dx%d)", filepath.Base(leftPath), filepath.Base(rightPath), w, h, w/2, h, w-w/2, h)
 	return ir
 }
 
@@ -211,13 +208,15 @@ func EncodeBMP(f *os.File, img image.Image) error {
 	fileSize := 54 + pixelDataSize
 
 	header := make([]byte, 54)
-	header[0] = 'B'; header[1] = 'M'
+	header[0] = 'B'
+	header[1] = 'M'
 	putU32LE(header[2:], uint32(fileSize))
 	putU32LE(header[10:], 54)
 	putU32LE(header[14:], 40)
 	putU32LE(header[18:], uint32(w))
 	putU32LE(header[22:], uint32(h))
-	header[26] = 1; header[28] = 24
+	header[26] = 1
+	header[28] = 24
 	putU32LE(header[34:], uint32(pixelDataSize))
 
 	if _, err := f.Write(header); err != nil {
@@ -243,5 +242,8 @@ func EncodeBMP(f *os.File, img image.Image) error {
 }
 
 func putU32LE(b []byte, v uint32) {
-	b[0] = byte(v); b[1] = byte(v >> 8); b[2] = byte(v >> 16); b[3] = byte(v >> 24)
+	b[0] = byte(v)
+	b[1] = byte(v >> 8)
+	b[2] = byte(v >> 16)
+	b[3] = byte(v >> 24)
 }

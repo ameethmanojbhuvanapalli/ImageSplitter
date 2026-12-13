@@ -1,6 +1,5 @@
 # Image Splitter
 
-A cross-platform desktop app that vertically splits images across a folder
 A cross-platform desktop app that vertically splits and pads images across a folder
 hierarchy. Built with Go + Fyne. Distributed as a single executable — no
 installation required.
@@ -54,18 +53,17 @@ That's it. No config files to edit, no terminal, no setup.
 | Field | What it means |
 |---|---|
 | **Folder to process** | The top-level folder containing your images |
-| **Image filename to split** | The exact filename to look for in each subfolder (e.g. `front.jpg`) |
+| **Image filename to split** | The exact base name to look for in each subfolder (e.g. `front`) |
 | **How deep to search subfolders** | How many levels of subfolders to scan |
-| **Left / Right output suffix** | What gets added to the filename for each half — preview updates live |
 | **Delete original after splitting** | Removes the source image once both halves are saved |
 | **Re-process already split images** | Runs again on folders that were already processed |
-| **Splitting: Target names** | The exact filenames to split in each subfolder (e.g. `front`) |
-| **Splitting: Suffixes** | What gets added to the filename for each half (e.g. `_left`, `_right`) |
 | **Padding: Target names** | Filenames to receive white space on the left or right side |
 | **Padding: Output mode** | Save results as new files or overwrite the originals |
 | **Padding: Color** | Hex code for the added canvas area (default `#FFFFFF`) |
 
 Settings are remembered automatically between runs.
+
+---
 
 ## Example Configuration
 
@@ -75,24 +73,18 @@ The repository includes a `config.example.json` file:
 {
   "rootFolder": "C:/Path/To/Your/Images",
   "scanDepth": -1,
-  "targetBaseNames": ["front", "back", "cover"],
-  "leftSuffix": "_left",
-  "rightSuffix": "_right",
-  "deleteOriginal": false,
-  "overwriteExisting": false,
-  "debugMode": false
   "debugMode": false,
+
   "splitting": {
     "enabled": true,
-    "targetBaseNames": ["front", "back"],
-    "leftSuffix": "_left",
-    "rightSuffix": "_right",
+    "targetName": "front",
     "deleteOriginal": false,
     "overwriteExisting": false
   },
+
   "padding": {
     "enabled": false,
-    "leftPadNames": ["00001"],
+    "leftPadNames": [],
     "rightPadNames": [],
     "createNewFile": false,
     "leftSuffix": "_padded",
@@ -109,12 +101,16 @@ The repository includes a `config.example.json` file:
 |----------|-------------|
 | `rootFolder` | Root directory containing folders to process |
 | `scanDepth` | Folder traversal depth. `-1` = unlimited recursion, `0` = root folder only, `1` = immediate child folders, `2+` = additional levels |
-| `targetBaseNames` | Image base names to process. Example: `front` matches `front.jpg`, `front.png`, etc. |
-| `leftSuffix` | Suffix appended to the left output image |
-| `rightSuffix` | Suffix appended to the right output image |
-| `deleteOriginal` | Delete the source image after successful processing |
-| `overwriteExisting` | Overwrite output files if they already exist |
 | `debugMode` | Enable additional logging for troubleshooting |
+| `splitting.targetName` | Image base name to look for in each folder. Example: `front` matches `front.jpg`, `front.png`, etc. |
+| `splitting.deleteOriginal` | Delete the source image after successful processing |
+| `splitting.overwriteExisting` | Re-process folders whose output files already exist |
+| `padding.leftPadNames` | Base names of images to receive white space on the **left** (image sits on the right) |
+| `padding.rightPadNames` | Base names of images to receive white space on the **right** (image sits on the left) |
+| `padding.createNewFile` | Save padded result as a new file instead of overwriting the original |
+| `padding.leftSuffix` / `rightSuffix` | Suffix appended to the output filename when `createNewFile` is true |
+| `padding.overwriteExisting` | Overwrite the output file if it already exists (only relevant when `createNewFile` is true) |
+| `padding.padColor` | Hex colour for the added canvas area (default `#FFFFFF`) |
 
 ---
 
@@ -137,6 +133,18 @@ The repository includes a `config.example.json` file:
     ├── Run 002/
     │   └── ...
     └── ...
+```
+
+Split output is placed next to the source image in automatically created
+`Left/` and `Right/` subdirectories, with the original filename preserved:
+
+```
+MyFolder/
+├── front.jpg          ← original (deleted if deleteOriginal = true)
+├── Left/
+│   └── front.jpg      ← left half
+└── Right/
+    └── front.jpg      ← right half
 ```
 
 ---

@@ -5,9 +5,7 @@
 
   "splitting": {
     "enabled": true,
-    "targetBaseNames": ["front", "back", "cover"],
-    "leftSuffix": "_left",
-    "rightSuffix": "_right",
+    "targetName": "front",
     "deleteOriginal": false,
     "overwriteExisting": false
   },

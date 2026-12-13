@@ -50,12 +50,10 @@ func Execute(appDir string, cfg *config.Config) (
 
 	logger.Info(fmt.Sprintf("Run started RunNumber=%d DebugMode=%v", runNumber, cfg.DebugMode))
 	logger.Debug(fmt.Sprintf(
-		"Config: root=%q depth=%d targets=%v leftSuffix=%q rightSuffix=%q",
+		"Config: root=%q depth=%d source=%q",
 		cfg.RootFolder,
 		cfg.ScanDepth,
-		cfg.Splitting.TargetBaseNames,
-		cfg.Splitting.LeftSuffix,
-		cfg.Splitting.RightSuffix,
+		cfg.Splitting.SourceName,
 	))
 
 	folders, walkErrs := filesystem.DiscoverFolders(cfg.RootFolder, cfg.ScanDepth)
@@ -102,7 +100,6 @@ func ValidateConfig(cfg *config.Config) error {
 	if cfg.RootFolder == "" {
 		return fmt.Errorf("root folder is required")
 	}
-
 	info, err := os.Stat(cfg.RootFolder)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -114,24 +111,16 @@ func ValidateConfig(cfg *config.Config) error {
 		return fmt.Errorf("The selected path is not a folder:\n%s", cfg.RootFolder)
 	}
 
-	nonEmptyNames := 0
-	for _, n := range cfg.Splitting.TargetBaseNames {
-		if strings.TrimSpace(n) != "" {
-			nonEmptyNames++
-		}
+	if strings.TrimSpace(cfg.Splitting.SourceName) == "" {
+		return fmt.Errorf("source image name is required")
 	}
-	if nonEmptyNames == 0 {
-		return fmt.Errorf("at least one target image filename is required")
+	left := strings.TrimSpace(cfg.Splitting.LeftName)
+	right := strings.TrimSpace(cfg.Splitting.RightName)
+	if left == "" || right == "" {
+		return fmt.Errorf("left and right output names must not be empty")
 	}
-
-	leftSuffix := strings.TrimSpace(cfg.Splitting.LeftSuffix)
-	rightSuffix := strings.TrimSpace(cfg.Splitting.RightSuffix)
-
-	if leftSuffix == "" || rightSuffix == "" {
-		return fmt.Errorf("left and right suffixes must not be empty")
-	}
-	if leftSuffix == rightSuffix {
-		return fmt.Errorf("left and right suffixes must be different from each other")
+	if left == right {
+		return fmt.Errorf("left and right output names must be different")
 	}
 
 	return nil

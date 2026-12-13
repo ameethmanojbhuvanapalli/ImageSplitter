@@ -58,8 +58,7 @@ func RunDir(appDir string, runNumber int) (string, error) {
 
 // DiscoverFolders traverses root up to maxDepth levels and returns all
 // directory paths. maxDepth -1 means unlimited. The root itself is always
-// included. Unreadable subdirectories are recorded in walkErrs and skipped —
-// they never abort the traversal.
+// included.
 func DiscoverFolders(root string, maxDepth int) (folders []string, walkErrs []WalkError) {
 	root = filepath.Clean(root)
 	walk(root, 0, maxDepth, &folders, &walkErrs)
@@ -86,11 +85,17 @@ func walk(current string, depth, maxDepth int, folders *[]string, walkErrs *[]Wa
 	}
 }
 
-// OutputPaths returns the expected left and right output file paths.
-func OutputPaths(sourceImagePath, leftSuffix, rightSuffix string) (left, right string) {
+// OutputPaths returns the left and right output paths for a split operation.
+// Both halves are saved inside Left/ and Right/ subdirectories next to the
+// source image, keeping the original filename unchanged.
+// The subdirectories are created if they do not already exist.
+// OutputPaths returns the left and right output paths.
+// Both halves are saved in the same directory as the source image,
+// using the caller-supplied names with the source extension.
+func OutputPaths(sourceImagePath, leftName, rightName string) (left, right string) {
+	dir := filepath.Dir(sourceImagePath)
 	ext := filepath.Ext(sourceImagePath)
-	base := strings.TrimSuffix(sourceImagePath, ext)
-	return base + leftSuffix + ext, base + rightSuffix + ext
+	return filepath.Join(dir, leftName+ext), filepath.Join(dir, rightName+ext)
 }
 
 // ExistsAny returns true if any of the provided paths exist on disk.

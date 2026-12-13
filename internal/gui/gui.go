@@ -55,18 +55,13 @@ type wizardState struct {
 	appDir string
 	cfg    *config.Config
 
-	currentStep int // 0-3
-	totalSteps  int // 4
+	currentStep int
+	totalSteps  int
 
-	// Step indicator labels
-	stepDots []*canvas.Circle
-
-	// Content area
+	stepDots    []*canvas.Circle
 	contentArea *fyne.Container
-
-	// Navigation buttons
-	backBtn *widget.Button
-	nextBtn *widget.Button
+	backBtn     *widget.Button
+	nextBtn     *widget.Button
 
 	// Step 1 — General
 	folderEntry *widget.Entry
@@ -77,11 +72,9 @@ type wizardState struct {
 
 	// Step 2 — Splitting
 	splitEnabled     *widget.Check
-	splitNames       []*widget.Entry
-	splitNamesBox    *fyne.Container
-	splitLeftSuffix  *widget.Entry
-	splitRightSuffix *widget.Entry
-	splitPreview     *widget.Label
+	splitSourceEntry *widget.Entry
+	splitLeftEntry   *widget.Entry
+	splitRightEntry  *widget.Entry
 	splitDelete      *widget.Check
 	splitOverwrite   *widget.Check
 
@@ -96,7 +89,7 @@ type wizardState struct {
 	padRightSuffix   *widget.Entry
 	padOverwrite     *widget.Check
 	padSuffixSection *fyne.Container
-	padColor         *widget.Entry // hex string
+	padColor         *widget.Entry
 }
 
 func showWizard(a fyne.App, w fyne.Window, appDir string, cfg *config.Config) {
@@ -108,14 +101,11 @@ func showWizard(a fyne.App, w fyne.Window, appDir string, cfg *config.Config) {
 		totalSteps: 4,
 		depthVal:   cfg.ScanDepth,
 	}
-
 	ws.buildChrome()
 	ws.goToStep(0)
 }
 
-// buildChrome builds the persistent wizard shell (step indicator + nav buttons).
 func (ws *wizardState) buildChrome() {
-	// ── Step indicator ────────────────────────────────────────────────────────
 	stepLabels := []string{"General", "Splitting", "Padding", "Review"}
 	indicatorRow := container.NewHBox(layout.NewSpacer())
 	ws.stepDots = make([]*canvas.Circle, ws.totalSteps)
@@ -146,20 +136,15 @@ func (ws *wizardState) buildChrome() {
 	}
 	indicatorRow.Add(layout.NewSpacer())
 
-	// ── Content area ──────────────────────────────────────────────────────────
 	ws.contentArea = container.NewStack()
 
-	// ── Navigation ───────────────────────────────────────────────────────────
 	ws.backBtn = widget.NewButton("← Back", func() { ws.goToStep(ws.currentStep - 1) })
 	ws.nextBtn = widget.NewButton("Next →", func() { ws.advance() })
 	ws.nextBtn.Importance = widget.HighImportance
 	ws.backBtn.Disable()
 
 	navRow := container.NewBorder(nil, nil, ws.backBtn, ws.nextBtn)
-
-	// ── About ─────────────────────────────────────────────────────────────────
 	aboutBtn := widget.NewButton("About", func() { ws.showAbout() })
-
 	bottomBar := container.NewBorder(nil, nil, aboutBtn, nil, navRow)
 
 	root := container.NewBorder(
@@ -178,7 +163,7 @@ func (ws *wizardState) updateIndicator() {
 		if i == ws.currentStep {
 			dot.FillColor = accent
 		} else if i < ws.currentStep {
-			dot.FillColor = color.RGBA{R: 34, G: 197, B: 94, A: 255} // green = done
+			dot.FillColor = color.RGBA{R: 34, G: 197, B: 94, A: 255}
 		} else {
 			dot.FillColor = inactive
 		}
@@ -190,14 +175,12 @@ func (ws *wizardState) goToStep(step int) {
 	ws.currentStep = step
 	ws.updateIndicator()
 
-	// Back button
 	if step == 0 {
 		ws.backBtn.Disable()
 	} else {
 		ws.backBtn.Enable()
 	}
 
-	// Next/Run button label
 	if step == ws.totalSteps-1 {
 		ws.nextBtn.SetText(ws.runLabel())
 		ws.nextBtn.OnTapped = func() { ws.runClicked() }
@@ -206,7 +189,6 @@ func (ws *wizardState) goToStep(step int) {
 		ws.nextBtn.OnTapped = func() { ws.advance() }
 	}
 
-	// Render step content
 	var content fyne.CanvasObject
 	switch step {
 	case 0:
@@ -266,7 +248,6 @@ func (ws *wizardState) buildStep1() fyne.CanvasObject {
 	ws.depthEntry = widget.NewEntry()
 	ws.depthLabel = widget.NewLabel("")
 	ws.depthLabel.TextStyle = fyne.TextStyle{Italic: true}
-
 	ws.updateDepthDisplay()
 
 	ws.depthEntry.OnChanged = func(s string) {
@@ -339,34 +320,17 @@ func (ws *wizardState) buildStep2() fyne.CanvasObject {
 	ws.splitEnabled = widget.NewCheck("Enable splitting", nil)
 	ws.splitEnabled.SetChecked(ws.cfg.Splitting.Enabled)
 
-	ws.splitNamesBox = container.NewVBox()
-	ws.splitNames = nil
-	for _, n := range ws.cfg.Splitting.TargetBaseNames {
-		ws.addSplitName(n)
-	}
-	if len(ws.splitNames) == 0 {
-		ws.addSplitName("front")
-	}
+	ws.splitSourceEntry = widget.NewEntry()
+	ws.splitSourceEntry.SetText(ws.cfg.Splitting.SourceName)
+	ws.splitSourceEntry.SetPlaceHolder("e.g. front")
 
-	addNameBtn := widget.NewButton("+ Add image name", func() {
-		ws.addSplitName("")
-	})
-	addNameBtn.Importance = widget.LowImportance
+	ws.splitLeftEntry = widget.NewEntry()
+	ws.splitLeftEntry.SetText(ws.cfg.Splitting.LeftName)
+	ws.splitLeftEntry.SetPlaceHolder("e.g. front_left")
 
-	ws.splitLeftSuffix = widget.NewEntry()
-	ws.splitLeftSuffix.SetText(ws.cfg.Splitting.LeftSuffix)
-	ws.splitLeftSuffix.SetPlaceHolder("_left")
-
-	ws.splitRightSuffix = widget.NewEntry()
-	ws.splitRightSuffix.SetText(ws.cfg.Splitting.RightSuffix)
-	ws.splitRightSuffix.SetPlaceHolder("_right")
-
-	ws.splitPreview = widget.NewLabel("")
-	ws.splitPreview.TextStyle = fyne.TextStyle{Monospace: true}
-	ws.updateSplitPreview()
-
-	ws.splitLeftSuffix.OnChanged = func(_ string) { ws.updateSplitPreview() }
-	ws.splitRightSuffix.OnChanged = func(_ string) { ws.updateSplitPreview() }
+	ws.splitRightEntry = widget.NewEntry()
+	ws.splitRightEntry.SetText(ws.cfg.Splitting.RightName)
+	ws.splitRightEntry.SetPlaceHolder("e.g. front_right")
 
 	ws.splitDelete = widget.NewCheck("Delete original image after splitting", nil)
 	ws.splitDelete.SetChecked(ws.cfg.Splitting.DeleteOriginal)
@@ -374,21 +338,20 @@ func (ws *wizardState) buildStep2() fyne.CanvasObject {
 	ws.splitOverwrite = widget.NewCheck("Re-process images that have already been split", nil)
 	ws.splitOverwrite.SetChecked(ws.cfg.Splitting.OverwriteExisting)
 
-	suffixRow := container.NewGridWithColumns(2,
-		labeledWidget("Left half named with suffix", ws.splitLeftSuffix),
-		labeledWidget("Right half named with suffix", ws.splitRightSuffix),
+	namesRow := container.NewGridWithColumns(2,
+		labeledWidget("Left output name", ws.splitLeftEntry),
+		labeledWidget("Right output name", ws.splitRightEntry),
 	)
 
 	settingsBox := container.NewVBox(
 		vspace(),
-		sectionLabel("Image filenames to split"),
+		sectionLabel("Source image filename"),
 		hintLabel("Base name only — no extension. App finds JPG, JPEG, PNG, BMP, TIFF, WebP automatically."),
-		ws.splitNamesBox,
-		addNameBtn,
+		ws.splitSourceEntry,
 		vspace(),
-		sectionLabel("Output file naming"),
-		suffixRow,
-		ws.splitPreview,
+		sectionLabel("Output filenames (no extension)"),
+		hintLabel("Saved in the same folder as the source. Both names must be different."),
+		namesRow,
 		vspace(),
 		sectionLabel("Options"),
 		ws.splitDelete,
@@ -409,89 +372,28 @@ func (ws *wizardState) buildStep2() fyne.CanvasObject {
 	)
 }
 
-func (ws *wizardState) addSplitName(value string) {
-	idx := len(ws.splitNames)
-	entry := widget.NewEntry()
-	entry.SetText(value)
-	entry.SetPlaceHolder("e.g. front")
-	entry.OnChanged = func(_ string) { ws.updateSplitPreview() }
-	ws.splitNames = append(ws.splitNames, entry)
-
-	removeBtn := widget.NewButton("✕", nil)
-	removeBtn.Importance = widget.LowImportance
-	removeBtn.OnTapped = func() {
-		ws.splitNames = append(ws.splitNames[:idx], ws.splitNames[idx+1:]...)
-		ws.rebuildSplitNames()
-	}
-
-	ws.splitNamesBox.Add(container.NewBorder(nil, nil, nil, removeBtn, entry))
-	if ws.splitNamesBox != nil {
-		ws.splitNamesBox.Refresh()
-	}
-}
-
-func (ws *wizardState) rebuildSplitNames() {
-	existing := make([]string, len(ws.splitNames))
-	for i, e := range ws.splitNames {
-		existing[i] = e.Text
-	}
-	ws.splitNamesBox.Objects = nil
-	ws.splitNames = nil
-	for _, v := range existing {
-		ws.addSplitName(v)
-	}
-	ws.splitNamesBox.Refresh()
-}
-
-func (ws *wizardState) updateSplitPreview() {
-	if ws.splitPreview == nil {
-		return
-	}
-	name := "image"
-	for _, e := range ws.splitNames {
-		if t := strings.TrimSpace(e.Text); t != "" {
-			name = t
-			break
-		}
-	}
-	l := ws.splitLeftSuffix.Text
-	r := ws.splitRightSuffix.Text
-	if l == "" {
-		l = "_left"
-	}
-	if r == "" {
-		r = "_right"
-	}
-	ws.splitPreview.SetText(fmt.Sprintf("Example: %s%s.jpg  +  %s%s.jpg", name, l, name, r))
-}
-
 // ── Step 3: Padding ───────────────────────────────────────────────────────────
 
 func (ws *wizardState) buildStep3() fyne.CanvasObject {
 	ws.padEnabled = widget.NewCheck("Enable padding", nil)
 	ws.padEnabled.SetChecked(ws.cfg.Padding.Enabled)
 
-	// Left pad names
 	ws.padLeftBox = container.NewVBox()
 	ws.padLeftNames = nil
 	for _, n := range ws.cfg.Padding.LeftPadNames {
 		ws.addPadName(n, true)
 	}
-
 	addLeftBtn := widget.NewButton("+ Add image name", func() { ws.addPadName("", true) })
 	addLeftBtn.Importance = widget.LowImportance
 
-	// Right pad names
 	ws.padRightBox = container.NewVBox()
 	ws.padRightNames = nil
 	for _, n := range ws.cfg.Padding.RightPadNames {
 		ws.addPadName(n, false)
 	}
-
 	addRightBtn := widget.NewButton("+ Add image name", func() { ws.addPadName("", false) })
 	addRightBtn.Importance = widget.LowImportance
 
-	// Output mode
 	ws.padCreateNew = widget.NewCheck("Save as new file (instead of overwriting original)", nil)
 	ws.padCreateNew.SetChecked(ws.cfg.Padding.CreateNewFile)
 
@@ -516,17 +418,13 @@ func (ws *wizardState) buildStep3() fyne.CanvasObject {
 	if !ws.cfg.Padding.CreateNewFile {
 		setContainerEnabled(false, ws.padSuffixSection)
 	}
-
 	ws.padCreateNew.OnChanged = func(on bool) {
 		setContainerEnabled(on, ws.padSuffixSection)
 	}
 
-	// Pad colour
 	ws.padColor = widget.NewEntry()
 	ws.padColor.SetText(ws.cfg.Padding.PadColor)
 	ws.padColor.SetPlaceHolder("#FFFFFF")
-
-	colorHint := hintLabel("Hex colour for the white space area. #FFFFFF = pure white.")
 
 	settingsBox := container.NewVBox(
 		vspace(),
@@ -546,7 +444,7 @@ func (ws *wizardState) buildStep3() fyne.CanvasObject {
 		vspace(),
 		sectionLabel("White space colour"),
 		ws.padColor,
-		colorHint,
+		hintLabel("Hex colour for the white space area. #FFFFFF = pure white."),
 	)
 
 	ws.padEnabled.OnChanged = func(on bool) {
@@ -610,9 +508,6 @@ func (ws *wizardState) rebuildPadNames(isLeft bool) {
 // ── Step 4: Review & Run ──────────────────────────────────────────────────────
 
 func (ws *wizardState) buildStep4() fyne.CanvasObject {
-	// collectStep(2) is intentionally NOT called here to avoid nil widget panics.
-	// Config is already collected by advance() before goToStep(3) is called.
-
 	split := ws.cfg.Splitting
 	pad := ws.cfg.Padding
 
@@ -648,10 +543,14 @@ func (ws *wizardState) buildStep4() fyne.CanvasObject {
 			"Scan depth:     %s\n"+
 			"Debug logs:     %s\n\n"+
 			"─── Splitting ──────────────  %s\n"+
-			"  Images:       %s\n"+
-			"  Left suffix:  %s\n"+
-			"  Right suffix: %s\n\n"+
-			"─── Padding ────────────────  %s\n"+
+			"  Source:       %s\n"+
+			"  Left output:  %s\n"+
+			"  Right output: %s\n\n",
+		splitStatus,
+		split.SourceName,
+		split.LeftName,
+		split.RightName,
+		"─── Padding ────────────────  %s\n"+
 			"  Pad left:     %s\n"+
 			"  Pad right:    %s\n"+
 			"  Output:       %s\n"+
@@ -660,9 +559,7 @@ func (ws *wizardState) buildStep4() fyne.CanvasObject {
 		depthStr,
 		debugStr,
 		splitStatus,
-		strings.Join(split.TargetBaseNames, ", "),
-		split.LeftSuffix,
-		split.RightSuffix,
+		split.SourceName,
 		padStatus,
 		strings.Join(pad.LeftPadNames, ", "),
 		strings.Join(pad.RightPadNames, ", "),
@@ -674,7 +571,6 @@ func (ws *wizardState) buildStep4() fyne.CanvasObject {
 	summaryLabel.TextStyle = fyne.TextStyle{Monospace: true}
 	summaryLabel.Wrapping = fyne.TextWrapWord
 
-	// Update run button label now that config is final.
 	ws.nextBtn.SetText(ws.runLabel())
 
 	bothOff := !split.Enabled && !pad.Enabled
@@ -713,26 +609,20 @@ func (ws *wizardState) validateStep(step int) error {
 		}
 	case 1:
 		if ws.splitEnabled.Checked {
-			var names []string
-			for _, e := range ws.splitNames {
-				if t := strings.TrimSpace(e.Text); t != "" {
-					names = append(names, t)
-				}
+			if strings.TrimSpace(ws.splitSourceEntry.Text) == "" {
+				return fmt.Errorf("Please enter the source image name.")
 			}
-			if len(names) == 0 {
-				return fmt.Errorf("Splitting is ON but no image names are entered.")
+			left := strings.TrimSpace(ws.splitLeftEntry.Text)
+			right := strings.TrimSpace(ws.splitRightEntry.Text)
+			if left == "" || right == "" {
+				return fmt.Errorf("Left and right output names must not be empty.")
 			}
-			if strings.TrimSpace(ws.splitLeftSuffix.Text) == "" ||
-				strings.TrimSpace(ws.splitRightSuffix.Text) == "" {
-				return fmt.Errorf("Left and right suffixes must not be empty.")
-			}
-			if strings.TrimSpace(ws.splitLeftSuffix.Text) == strings.TrimSpace(ws.splitRightSuffix.Text) {
-				return fmt.Errorf("Left and right suffixes must be different from each other.")
+			if left == right {
+				return fmt.Errorf("Left and right output names must be different.")
 			}
 		}
 	case 2:
 		if ws.padEnabled.Checked {
-			// Collect all names from both sides.
 			leftSet := map[string]bool{}
 			rightSet := map[string]bool{}
 			for _, e := range ws.padLeftNames {
@@ -748,18 +638,15 @@ func (ws *wizardState) validateStep(step int) error {
 			if len(leftSet) == 0 && len(rightSet) == 0 {
 				return fmt.Errorf("Padding is ON but no image names are entered for either side.")
 			}
-			// Check overlap.
 			for name := range leftSet {
 				if rightSet[name] {
 					return fmt.Errorf("Image %q appears in both Left and Right padding lists.\nA name can only be in one list.", name)
 				}
 			}
-			// Validate colour.
 			col := strings.TrimSpace(ws.padColor.Text)
 			if !strings.HasPrefix(col, "#") || len(col) != 7 {
 				return fmt.Errorf("Pad colour must be a hex value like #FFFFFF.")
 			}
-			// Validate suffixes if creating new files.
 			if ws.padCreateNew.Checked {
 				if strings.TrimSpace(ws.padLeftSuffix.Text) == "" &&
 					strings.TrimSpace(ws.padRightSuffix.Text) == "" {
@@ -780,21 +667,15 @@ func (ws *wizardState) collectStep(step int) {
 
 	case 1:
 		ws.cfg.Splitting.Enabled = ws.splitEnabled.Checked
-		var names []string
-		for _, e := range ws.splitNames {
-			if t := strings.TrimSpace(e.Text); t != "" {
-				names = append(names, t)
-			}
-		}
-		ws.cfg.Splitting.TargetBaseNames = names
-		ws.cfg.Splitting.LeftSuffix = strings.TrimSpace(ws.splitLeftSuffix.Text)
-		ws.cfg.Splitting.RightSuffix = strings.TrimSpace(ws.splitRightSuffix.Text)
+		ws.cfg.Splitting.SourceName = strings.TrimSpace(ws.splitSourceEntry.Text)
+		ws.cfg.Splitting.LeftName = strings.TrimSpace(ws.splitLeftEntry.Text)
+		ws.cfg.Splitting.RightName = strings.TrimSpace(ws.splitRightEntry.Text)
 		ws.cfg.Splitting.DeleteOriginal = ws.splitDelete.Checked
 		ws.cfg.Splitting.OverwriteExisting = ws.splitOverwrite.Checked
 
 	case 2:
 		if ws.padEnabled == nil {
-			return // step 3 widgets not built yet
+			return
 		}
 		ws.cfg.Padding.Enabled = ws.padEnabled.Checked
 		var leftNames, rightNames []string
@@ -823,11 +704,9 @@ func (ws *wizardState) collectStep(step int) {
 func (ws *wizardState) runClicked() {
 	_ = config.Save(ws.appDir, ws.cfg)
 
-	// Disable nav during run.
 	ws.backBtn.Disable()
 	ws.nextBtn.Disable()
 
-	// Spinner.
 	spinLabel := widget.NewLabel("Processing… please wait")
 	spinLabel.Alignment = fyne.TextAlignCenter
 	spinner := widget.NewProgressBarInfinite()
@@ -843,7 +722,6 @@ func (ws *wizardState) runClicked() {
 		go func() {
 			spinDlg.Hide()
 			ws.backBtn.Enable()
-			// Leave nextBtn with run label but re-enable.
 			ws.nextBtn.Enable()
 
 			if runErr != nil {
@@ -1019,7 +897,6 @@ func vspace() fyne.CanvasObject {
 	return widget.NewLabel(" ")
 }
 
-// setContainerEnabled recursively enables or disables all widgets in a container.
 func setContainerEnabled(enabled bool, c fyne.CanvasObject) {
 	type disabler interface{ Disable() }
 	type enabler interface{ Enable() }

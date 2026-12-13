@@ -10,29 +10,28 @@ import (
 const Version = "1.2.0"
 
 // SupportedExtensions lists every image format the processors can handle.
-// Format in = format out. Zero conversions.
 var SupportedExtensions = []string{".jpg", ".jpeg", ".png", ".bmp", ".tiff", ".tif", ".webp"}
 
 // SplittingConfig holds all settings for the vertical split operation.
 type SplittingConfig struct {
-	Enabled           bool     `json:"enabled"`
-	TargetBaseNames   []string `json:"targetBaseNames"`
-	LeftSuffix        string   `json:"leftSuffix"`
-	RightSuffix       string   `json:"rightSuffix"`
-	DeleteOriginal    bool     `json:"deleteOriginal"`
-	OverwriteExisting bool     `json:"overwriteExisting"`
+	Enabled           bool   `json:"enabled"`
+	SourceName        string `json:"sourceName"` // image to find and split
+	LeftName          string `json:"leftName"`   // output filename for left half
+	RightName         string `json:"rightName"`  // output filename for right half
+	DeleteOriginal    bool   `json:"deleteOriginal"`
+	OverwriteExisting bool   `json:"overwriteExisting"`
 }
 
 // PaddingConfig holds all settings for the white-space padding operation.
 type PaddingConfig struct {
 	Enabled           bool     `json:"enabled"`
-	LeftPadNames      []string `json:"leftPadNames"`      // add white space on LEFT  (image sits on right)
-	RightPadNames     []string `json:"rightPadNames"`     // add white space on RIGHT (image sits on left)
-	CreateNewFile     bool     `json:"createNewFile"`     // false = overwrite original
-	LeftSuffix        string   `json:"leftSuffix"`        // only used when CreateNewFile=true
-	RightSuffix       string   `json:"rightSuffix"`       // only used when CreateNewFile=true
-	OverwriteExisting bool     `json:"overwriteExisting"` // only used when CreateNewFile=true
-	PadColor          string   `json:"padColor"`          // hex e.g. "#FFFFFF"
+	LeftPadNames      []string `json:"leftPadNames"`
+	RightPadNames     []string `json:"rightPadNames"`
+	CreateNewFile     bool     `json:"createNewFile"`
+	LeftSuffix        string   `json:"leftSuffix"`
+	RightSuffix       string   `json:"rightSuffix"`
+	OverwriteExisting bool     `json:"overwriteExisting"`
+	PadColor          string   `json:"padColor"`
 }
 
 // Config is the root configuration structure persisted to config.json.
@@ -52,9 +51,9 @@ func Defaults() *Config {
 		DebugMode:  false,
 		Splitting: SplittingConfig{
 			Enabled:           true,
-			TargetBaseNames:   []string{"front"},
-			LeftSuffix:        "_left",
-			RightSuffix:       "_right",
+			SourceName:        "front",
+			LeftName:          "front_left",
+			RightName:         "front_right",
 			DeleteOriginal:    false,
 			OverwriteExisting: false,
 		},
@@ -82,9 +81,9 @@ func Load(appDir string) *Config {
 	if err := json.Unmarshal(data, cfg); err != nil {
 		return Defaults()
 	}
-	// Safety: ensure slices are never nil.
-	if len(cfg.Splitting.TargetBaseNames) == 0 {
-		cfg.Splitting.TargetBaseNames = []string{"front"}
+	// Safety: ensure TargetName is never empty.
+	if cfg.Splitting.SourceName == "" {
+		cfg.Splitting.SourceName = "front"
 	}
 	if cfg.Padding.LeftPadNames == nil {
 		cfg.Padding.LeftPadNames = []string{}
